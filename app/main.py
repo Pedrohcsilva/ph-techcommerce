@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from app.core.config import settings
+from app.api.v1 import produtos, auth, carrinho, pedidos
 
 
 def create_app() -> FastAPI:
@@ -10,6 +11,11 @@ def create_app() -> FastAPI:
         redoc_url="/redoc",
         debug=settings.debug,
     )
+
+    app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(produtos.router, prefix="/api/v1")
+    app.include_router(carrinho.router, prefix="/api/v1")
+    app.include_router(pedidos.router, prefix="/api/v1")
 
     @app.get("/", tags=["Health"])
     def health_check():
