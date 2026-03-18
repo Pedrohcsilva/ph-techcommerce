@@ -40,3 +40,4 @@ class ItemCarrinho(Base):
     quantidade: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     carrinho: Mapped["Carrinho"] = relationship("Carrinho", back_populates="itens")
+    produto: Mapped["Produto"] = relationship("Produto")

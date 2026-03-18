@@ -29,3 +29,9 @@ class Produto(Base, TimestampMixin):
         SAEnum(CategoriaEnum), nullable=False
     )
     ativo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    
+    
+    
+    
+    
+    

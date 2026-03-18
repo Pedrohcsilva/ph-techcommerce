@@ -44,3 +44,4 @@ class ItemPedido(Base):
     preco_unitario: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
 
     pedido: Mapped["Pedido"] = relationship("Pedido", back_populates="itens")
+    produto: Mapped["Produto"] = relationship("Produto")

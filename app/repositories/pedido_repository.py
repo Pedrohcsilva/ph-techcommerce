@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.models.pedido import Pedido, ItemPedido, PedidoStatusEnum
 
 
@@ -8,10 +8,7 @@ class PedidoRepository:
         self.db = db
 
     def criar_pedido(
-        self,
-        cliente_id: int,
-        total: float,
-        endereco_entrega: str,
+        self, cliente_id: int, total: float, endereco_entrega: str
     ) -> Pedido:
         pedido = Pedido(
             cliente_id=cliente_id,
@@ -23,11 +20,7 @@ class PedidoRepository:
         return pedido
 
     def adicionar_item(
-        self,
-        pedido_id: int,
-        produto_id: int,
-        quantidade: int,
-        preco_unitario: float,
+        self, pedido_id: int, produto_id: int, quantidade: int, preco_unitario: float
     ) -> ItemPedido:
         item = ItemPedido(
             pedido_id=pedido_id,
@@ -41,6 +34,9 @@ class PedidoRepository:
     def buscar_por_id(self, pedido_id: int, cliente_id: int) -> Pedido | None:
         return (
             self.db.query(Pedido)
+            .options(
+                joinedload(Pedido.itens).joinedload(ItemPedido.produto),
+            )
             .filter(
                 Pedido.id == pedido_id,
                 Pedido.cliente_id == cliente_id,
@@ -51,6 +47,9 @@ class PedidoRepository:
     def listar_por_cliente(self, cliente_id: int) -> list[Pedido]:
         return (
             self.db.query(Pedido)
+            .options(
+                joinedload(Pedido.itens).joinedload(ItemPedido.produto),
+            )
             .filter(Pedido.cliente_id == cliente_id)
             .order_by(Pedido.data_criacao.desc())
             .all()

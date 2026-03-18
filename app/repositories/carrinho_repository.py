@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.models.carrinho import Carrinho, ItemCarrinho, CarrinhoStatusEnum
 
 
@@ -10,6 +10,9 @@ class CarrinhoRepository:
     def buscar_carrinho_aberto(self, cliente_id: int) -> Carrinho | None:
         return (
             self.db.query(Carrinho)
+            .options(
+                joinedload(Carrinho.itens).joinedload(ItemCarrinho.produto),
+            )
             .filter(
                 Carrinho.cliente_id == cliente_id,
                 Carrinho.status == CarrinhoStatusEnum.ABERTO,
