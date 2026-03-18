@@ -1,9 +1,11 @@
 import pika
+import pika.exceptions
 import json
 import logging
 import time
 from app.core.config import settings
 
+# cria o logger para este módulo
 logger = logging.getLogger(__name__)
 
 
@@ -18,7 +20,7 @@ def get_connection(tentativas: int = 10, espera: int = 3):
             connection = pika.BlockingConnection(parameters)
             logger.info("Conexão com RabbitMQ estabelecida com sucesso.")
             return connection
-        except Exception as e:
+        except pika.exceptions.AMQPConnectionError as e:
             logger.warning(
                 f"Tentativa {tentativa}/{tentativas} falhou — aguardando {espera}s... erro={e}"
             )
@@ -35,6 +37,8 @@ def publicar_evento(exchange: str, mensagem: dict):
         connection = get_connection()
         channel = connection.channel()
 
+        # declara a exchange do tipo fanout
+        # fanout = envia para todos os subscribers conectados
         channel.exchange_declare(
             exchange=exchange,
             exchange_type="fanout",
@@ -43,10 +47,10 @@ def publicar_evento(exchange: str, mensagem: dict):
 
         channel.basic_publish(
             exchange=exchange,
-            routing_key="",
+            routing_key="",  # fanout ignora o routing_key
             body=json.dumps(mensagem),
             properties=pika.BasicProperties(
-                delivery_mode=2
+                delivery_mode=2  # mensagem persistente em disco
             ),
         )
 

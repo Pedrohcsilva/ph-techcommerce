@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-pedido
+  namespace: ph-techcommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-pedido
+  template:
+    metadata:
+      labels:
+        app: worker-pedido
+    spec:
+      containers:
+        - name: worker-pedido
+          image: ph-techcommerce-worker_pedido:latest
+          imagePullPolicy: Never
+          command: ["python", "-m", "app.worker.subscriber_pedido"]
+          envFrom:
+            - secretRef:
+                name: ph-secrets
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-email
+  namespace: ph-techcommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-email
+  template:
+    metadata:
+      labels:
+        app: worker-email
+    spec:
+      containers:
+        - name: worker-email
+          image: ph-techcommerce-worker_email:latest
+          imagePullPolicy: Never
+          command: ["python", "-m", "app.worker.subscriber_email"]
+          envFrom:
+            - secretRef:
+                name: ph-secrets
