@@ -5,7 +5,6 @@ import logging
 import time
 from app.core.config import settings
 
-# cria o logger para este módulo
 logger = logging.getLogger(__name__)
 
 
@@ -34,29 +33,61 @@ def publicar_evento(exchange: str, mensagem: dict):
     Todos os subscribers conectados recebem uma cópia da mensagem.
     """
     try:
+        logger.info(f"")
+        logger.info(f"[PUBLISHER] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"[PUBLISHER] Novo pedido criado — iniciando publicação")
+        logger.info(f"[PUBLISHER] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"[PUBLISHER] Pedido ID  : {mensagem.get('pedido_id')}")
+        logger.info(f"[PUBLISHER] Cliente ID : {mensagem.get('cliente_id')}")
+        logger.info(f"[PUBLISHER] Total      : R${mensagem.get('total'):.2f}")
+        logger.info(f"[PUBLISHER] Exchange   : {exchange} (Fanout)")
+
         connection = get_connection()
         channel = connection.channel()
 
         # declara a exchange do tipo fanout
-        # fanout = envia para todos os subscribers conectados
         channel.exchange_declare(
             exchange=exchange,
             exchange_type="fanout",
             durable=True,
         )
 
+        # publica a mensagem
         channel.basic_publish(
             exchange=exchange,
-            routing_key="",  # fanout ignora o routing_key
+            routing_key="",
             body=json.dumps(mensagem),
             properties=pika.BasicProperties(
-                delivery_mode=2  # mensagem persistente em disco
+                delivery_mode=2
             ),
         )
 
-        logger.info(f"Evento publicado — exchange={exchange} mensagem={mensagem}")
+        # verifica quantas mensagens estão em cada fila após publicar
+        fila_status = channel.queue_declare(
+            queue="pedido_criado_status",
+            durable=True,
+            passive=True,
+        )
+        fila_email = channel.queue_declare(
+            queue="pedido_criado_email",
+            durable=True,
+            passive=True,
+        )
+
+        msgs_status = fila_status.method.message_count
+        msgs_email = fila_email.method.message_count
+
+        logger.info(f"")
+        logger.info(f"[PUBLISHER] ✓ Mensagem publicada com sucesso!")
+        logger.info(f"[PUBLISHER] ✓ Fila 'pedido_criado_status' — {msgs_status} mensagem(s) aguardando")
+        logger.info(f"[PUBLISHER] ✓ Fila 'pedido_criado_email'  — {msgs_email} mensagem(s) aguardando")
+        logger.info(f"[PUBLISHER] O pedido está na fila aguardando processamento...")
+        logger.info(f"[PUBLISHER] Os subscribers irão consumir em instantes.")
+        logger.info(f"[PUBLISHER] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"")
+
         connection.close()
 
     except Exception as e:
-        logger.error(f"Falha ao publicar evento — exchange={exchange} erro={e}")
+        logger.error(f"[PUBLISHER] ✗ Falha ao publicar evento — exchange={exchange} erro={e}")
         raise

@@ -1,7 +1,19 @@
+import logging
 from fastapi import FastAPI
 from app.core.config import settings
 from app.api.v1 import produtos, auth, carrinho, pedidos
 
+# configura o logging para toda a aplicação
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s — %(message)s",
+)
+
+# suprime logs internos do pika para deixar só os logs do publisher
+logging.getLogger("pika").setLevel(logging.WARNING)
+logging.getLogger("pika.adapters").setLevel(logging.WARNING)
+logging.getLogger("pika.connection").setLevel(logging.WARNING)
+logging.getLogger("pika.channel").setLevel(logging.WARNING)
 
 def create_app() -> FastAPI:
     app = FastAPI(
@@ -26,6 +38,5 @@ def create_app() -> FastAPI:
         }
 
     return app
-
 
 app = create_app()
