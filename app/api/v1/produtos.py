@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.deps import get_current_user, get_admin_user
+from app.models.cliente import Cliente
 from app.services.produto_service import ProdutoService
 from app.schemas.produto import ProdutoCreate, ProdutoUpdate, ProdutoResponse
 
@@ -32,6 +34,7 @@ def buscar_produto(
 def criar_produto(
     dados: ProdutoCreate,
     service: ProdutoService = Depends(get_service),
+    _: Cliente = Depends(get_admin_user),  # esta linha precisa estar aqui
 ):
     return service.criar_produto(dados)
 

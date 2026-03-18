@@ -1,7 +1,9 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 import bcrypt
 from app.core.config import settings
+
+pwd_context_schemes = ["bcrypt"]
 
 
 def hash_senha(senha: str) -> str:
@@ -15,7 +17,7 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
 
 def criar_access_token(data: dict) -> str:
     dados = data.copy()
-    expiracao = datetime.utcnow() + timedelta(
+    expiracao = datetime.now(timezone.utc) + timedelta(
         minutes=settings.access_token_expire_minutes
     )
     dados.update({"exp": expiracao, "type": "access"})
@@ -24,7 +26,7 @@ def criar_access_token(data: dict) -> str:
 
 def criar_refresh_token(data: dict) -> str:
     dados = data.copy()
-    expiracao = datetime.utcnow() + timedelta(
+    expiracao = datetime.now(timezone.utc) + timedelta(
         days=settings.refresh_token_expire_days
     )
     dados.update({"exp": expiracao, "type": "refresh"})

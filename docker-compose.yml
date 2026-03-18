@@ -1,4 +1,6 @@
 services:
+
+  # ── Banco de dados ───────────────────────────────────────────
   postgres:
     image: postgres:15
     container_name: ph_postgres
@@ -10,6 +12,125 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ph_user -d phtechcommerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Mensageria ───────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ph_rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Migrations ───────────────────────────────────────────────
+  migrations:
+    build: .
+    container_name: ph_migrations
+    command: >
+      sh -c "
+        echo 'Esperando PostgreSQL...' &&
+        while ! nc -z postgres 5432; do
+          sleep 1;
+        done;
+        echo 'Rodando migrations...' &&
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          alembic upgrade head && break;
+          echo 'Tentativa falhou... retry em 2s';
+          sleep 2;
+        done;
+      "
+    environment:
+      DATABASE_URL: postgresql://ph_user:ph_pass@postgres:5432/phtechcommerce
+      SECRET_KEY: dev-secret-key-mude-em-producao
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 15
+      REFRESH_TOKEN_EXPIRE_DAYS: 7
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ── API ──────────────────────────────────────────────────────
+  api:
+    build: .
+    container_name: ph_api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://ph_user:ph_pass@postgres:5432/phtechcommerce
+      SECRET_KEY: dev-secret-key-mude-em-producao
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 15
+      REFRESH_TOKEN_EXPIRE_DAYS: 7
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ── Worker de Pedidos ────────────────────────────────────────
+  worker_pedido:
+    build: .
+    container_name: ph_worker_pedido
+    command: python -m app.worker.subscriber_pedido
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://ph_user:ph_pass@postgres:5432/phtechcommerce
+      SECRET_KEY: dev-secret-key-mude-em-producao
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 15
+      REFRESH_TOKEN_EXPIRE_DAYS: 7
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+
+  # ── Worker de Email ──────────────────────────────────────────
+  worker_email:
+    build: .
+    container_name: ph_worker_email
+    command: python -m app.worker.subscriber_email
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://ph_user:ph_pass@postgres:5432/phtechcommerce
+      SECRET_KEY: dev-secret-key-mude-em-producao
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 15
+      REFRESH_TOKEN_EXPIRE_DAYS: 7
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
 
 volumes:
   postgres_data:
+  rabbitmq_data:
